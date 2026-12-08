@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="星あかり">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="theme-color" content="#140f33">
 <title>星あかりタイマー</title>
-<meta name="claude:search" content="夜の湖と星空を背景にした、スマホ向けのポモドーロタイマーです。中央の円形タイマーで集中と休憩を切り替え、作業時間と休憩時間を自由に設定できます。タスクごとの集中回数の記録、7日間の記録グラフ、雨や波の環境音、全画面モードがあります。集中タイマー、作業タイマー、Pomodoro timer。">
+<meta name="claude:search" content="夜の湖と星空を背景にした、スマホ向けのポモドーロタイマーです。中央の円形タイマーで集中と休憩を切り替え、作業時間と休憩時間を自由に設定できます。タスクごとの集中回数の記録、7日間の記録グラフ、雨や波の環境音、全画面モードと、未完了タスク数のアイコンバッジ表示があります。集中タイマー、作業タイマー、Pomodoro timer。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
@@ -272,7 +278,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const KEY='hoshi-pomo-v1';
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const uid=()=>Math.random().toString(36).slice(2,9);
-const DEF={work:25,short:5,long:15,every:4,auto:false,chime:true,tick:false,sound:'none',vol:50};
+const DEF={work:25,short:5,long:15,every:4,auto:false,chime:true,tick:false,sound:'none',vol:50,badge:false};
 let S;
 function seed(){
   const now=Date.now(),D=864e5,tasks=[{id:uid(),name:'英単語を50個覚える',est:4,done:2},{id:uid(),name:'企画書のたたき台',est:3,done:1},{id:uid(),name:'読書（30ページ）',est:2,done:0}];
@@ -280,7 +286,9 @@ function seed(){
   return{set:{...DEF},tasks,hist,cur:tasks[0].id,mode:'work',cycle:2,run:false,endAt:0,rem:25*6e4,sample:true};
 }
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.set){j.set={...DEF,...j.set};return j}}catch(e){}return seed()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}updateBadge()}
+const canBadge='setAppBadge' in navigator;
+function updateBadge(){if(!canBadge)return;try{const n=S.set.badge?S.tasks.filter(t=>!t.fin).length:0;(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}}
 S=load();
 const dur=m=>(m==='work'?S.set.work:m==='short'?S.set.short:S.set.long)*6e4;
 const ML={work:'集中',short:'小休憩',long:'長休憩'};
@@ -420,7 +428,7 @@ $('#vol').oninput=e=>{S.set.vol=+e.target.value;save();syncNoise(true)};
 /* settings */
 const PRE=[[25,5,15,'25分 / 5分'],[50,10,20,'50分 / 10分'],[15,3,10,'15分 / 3分'],[90,15,30,'90分 / 15分']];
 const ST=[['work','作業時間','1回の集中の長さ',1,120,'分'],['short','小休憩','集中のあとの短い休み',1,60,'分'],['long','長休憩','数回ごとの長い休み',1,90,'分'],['every','長休憩までの回数','この回数ごとに長休憩',2,10,'回']];
-const TG=[['auto','自動で次を開始','休憩や集中を続けて自動スタート'],['chime','終了時に音を鳴らす','やさしいチャイムでお知らせ']];
+const TG=[['auto','自動で次を開始','休憩や集中を続けて自動スタート'],['chime','終了時に音を鳴らす','やさしいチャイムでお知らせ'],['badge','アイコンにバッジを表示',canBadge?'未完了のタスク数をホーム画面のアイコンに表示':'ホーム画面に追加したアプリで使えます（iOS 16.4以降）']];
 function renderSet(){
   $('#presets').innerHTML=PRE.map((p,i)=>`<button class="chip ${S.set.work===p[0]&&S.set.short===p[1]&&S.set.long===p[2]?'on':''}" data-i="${i}">${p[3]}</button>`).join('');
   $('#sets').innerHTML=ST.map(([k,n,d,lo,hi,u])=>`<div class="srow"><span class="sl"><b>${n}</b><small>${d}</small></span><div class="step" data-k="${k}" data-lo="${lo}" data-hi="${hi}"><button data-d="-1" aria-label="${n}を減らす">−</button><output>${S.set[k]}<small>${u}</small></output><button data-d="1" aria-label="${n}を増やす">＋</button></div></div>`).join('')
@@ -432,7 +440,10 @@ let hold=null;
 function bump(btn){const st=btn.closest('.step'),k=st.dataset.k,d=+btn.dataset.d,c=S.set[k],big=k!=='every'&&(d>0?c>=10:c>10);S.set[k]=Math.min(+st.dataset.hi,Math.max(+st.dataset.lo,c+d*(big?5:1)));st.querySelector('output').innerHTML=`${S.set[k]}<small>${k==='every'?'回':'分'}</small>`;applyDur();$$('#presets .chip').forEach((c,i)=>c.classList.toggle('on',S.set.work===PRE[i][0]&&S.set.short===PRE[i][1]&&S.set.long===PRE[i][2]))}
 $('#sets').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.preventDefault();bump(b);let n=0;hold=setInterval(()=>{if(++n>3)bump(b)},120)});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#sets').addEventListener(ev,()=>{clearInterval(hold);hold=null}));
-$('#sets').addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(!g)return;S.set[g.dataset.g]=!S.set[g.dataset.g];g.setAttribute('aria-checked',S.set[g.dataset.g]);save()});
+$('#sets').addEventListener('click',async e=>{const g=e.target.closest('[data-g]');if(!g)return;const k=g.dataset.g;
+  if(k==='badge'&&!S.set.badge){if(!canBadge){toast('ホーム画面に追加したアプリで使えます');return}
+    try{if(window.Notification&&Notification.permission!=='granted'){const r=await Notification.requestPermission();if(r!=='granted'){toast('通知が許可されなかったため、バッジを表示できません');return}}}catch(err){}}
+  S.set[k]=!S.set[k];g.setAttribute('aria-checked',S.set[k]);save()});
 $('#wipe').onclick=function(){if(this.dataset.c){S.hist=[];S.sample=false;S.cycle=0;S.tasks.forEach(t=>t.done=0);save();render();this.textContent='記録をすべて消す';delete this.dataset.c;toast('記録を消去しました')}else{this.dataset.c=1;this.textContent='もう一度押すと消去します';setTimeout(()=>{this.textContent='記録をすべて消す';delete this.dataset.c},3000)}};
 
 /* zen */
@@ -454,7 +465,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.run)loc
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();S.run?pause():start()}if(e.key==='Escape')closeSheet()});
 if(S.run&&S.endAt<=Date.now()){S.run=false;S.rem=0;setTimeout(()=>finish(false),400)}
 if(!S.run&&S.rem>dur(S.mode))S.rem=dur(S.mode);
-render();renderTasks();requestAnimationFrame(frame);
+render();renderTasks();updateBadge();requestAnimationFrame(frame);
 }
 </script>
 </body>

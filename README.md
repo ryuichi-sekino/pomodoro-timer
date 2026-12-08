@@ -13,6 +13,7 @@ https://ryuichi-sekino.github.io/pomodoro-timer/
 - タスクの登録と、タスクごとの集中回数の記録
 - 今日の集中回数・時間、7日間のグラフ、タスク別の累計
 - 環境音（雨音・湖のさざ波・ブラウンノイズ）と全画面モード
+- 未完了タスク数をホーム画面のアイコンにバッジ表示（iOS 16.4以降・ホーム画面に追加して起動・通知の許可が必要。設定の「アイコンにバッジを表示」でオン）
 
 ## データの保存先
 
@@ -25,4 +26,4 @@ https://ryuichi-sekino.github.io/pomodoro-timer/
 
 ## 構成
 
-`index.html` 1ファイルだけで動きます（ビルド不要）。
+`index.html` 1ファイルで動きます（ビルド不要）。ホーム画面用に `manifest.webmanifest` と `icons/` を置いています。
