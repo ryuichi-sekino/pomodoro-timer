@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#140f33">
+<title>星あかりタイマー</title>
+<meta name="claude:search" content="夜の湖と星空を背景にした、スマホ向けのポモドーロタイマーです。中央の円形タイマーで集中と休憩を切り替え、作業時間と休憩時間を自由に設定できます。タスクごとの集中回数の記録、7日間の記録グラフ、雨や波の環境音、全画面モードがあります。集中タイマー、作業タイマー、Pomodoro timer。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm and quiet: a night by the lake while you work
+   IDEA a small lakeside cabin at night; focus is deep night, breaks turn the sky to dawn
+   PICTURE layered mountains, lake reflection and stars full-bleed, with a glowing ring timer over the sky
+   COLOUR indigo night ground, white ink, coral accent for focus, mint accent for breaks
+   TYPE Outfit thin for the digits + Zen Kaku Gothic New for Japanese
+   LAYOUT one phone screen: task card, ring, start button, tab bar; centred 480px column on PC */
+:root{color-scheme:dark;--ink:#f4f2ff;--mute:rgba(244,242,255,.66);--acc:#ff8a78;--acc2:#ffb4a6;--panel:rgba(22,18,52,.72);--line:rgba(255,255,255,.14);--m1:#3a3470;--m2:#272254;--m3:#16123a;--water:#1a1646;--ease:cubic-bezier(.22,1,.36,1)}
+body.brk{--acc:#6fe0c2;--acc2:#a8f0de;--m1:#7d5f8f;--m2:#4f3f72;--m3:#2a2350;--water:#3a3568}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:#140f33;color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+svg{display:block}
+.sky{position:fixed;inset:0;transition:opacity 2.4s ease}
+.sky.n{background:linear-gradient(#0b0822 0%,#1b1550 45%,#3b2f78 72%,#5a3f82 100%)}
+.sky.d{background:linear-gradient(#2a2c6e 0%,#6d5aa8 38%,#e59aa8 64%,#ffc9a0 78%);opacity:0}
+body.brk .sky.d{opacity:1}
+#scene{position:fixed;inset:0;width:100%;height:100%}
+#stars{transition:opacity 2.4s ease}body.brk #stars{opacity:.25}
+#moon{transition:opacity 2.4s ease,transform 2.4s var(--ease)}body.brk #moon{opacity:.2;transform:translateY(30px)}
+#glow{opacity:0;transition:opacity 2.4s ease}body.brk #glow{opacity:.9}
+.tw{animation:tw 3.6s ease-in-out infinite}
+@keyframes tw{50%{opacity:.15}}
+.wave{animation:wv 7s ease-in-out infinite alternate}
+@keyframes wv{to{transform:translateX(14px)}}
+.app{position:relative;height:100%;max-width:480px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto;padding:env(safe-area-inset-top,0) 16px 0}
+.top{display:flex;align-items:center;gap:10px;padding-top:14px;transition:opacity .5s,transform .5s var(--ease)}
+.brand{font-weight:700;font-size:15px;letter-spacing:.04em;opacity:.9;flex:1}
+.ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:background .2s,transform .2s}
+.ib:active{transform:scale(.9);background:rgba(255,255,255,.12)}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.card{margin-top:10px;display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.92);color:#221d44;box-shadow:0 8px 24px rgba(5,3,20,.25);transition:transform .25s var(--ease),opacity .5s}
+.card:active{transform:scale(.98)}
+.chk{width:24px;height:24px;border-radius:50%;border:2px solid #b9b4d4;flex:none;display:grid;place-items:center;transition:all .25s}
+.chk.on{background:var(--acc);border-color:var(--acc)}
+.chk.on::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.cname{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#e6e2f2}
+.dots i.f{background:#ff7462}
+.dots i.x{background:#ffb3a8}
+.chev{margin-left:auto;opacity:.45;flex:none}
+.mid{display:grid;place-items:center;align-content:center;gap:clamp(14px,3vh,28px);transition:transform .6s var(--ease)}
+.ring{position:relative;width:min(76vw,320px,44vh);aspect-ratio:1}
+.ring svg{width:100%;height:100%;overflow:visible}
+.ring .trk{stroke:rgba(255,255,255,.18)}
+.ring .tk{stroke:rgba(255,255,255,.3)}
+.ring #arc{stroke:var(--ink);transition:stroke .6s}
+.ring #head{fill:var(--acc);transition:fill .6s}
+.rtxt{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2px;pointer-events:none}
+.mode{font-size:14px;color:var(--mute);letter-spacing:.12em;transition:color .4s}
+.time{font:200 clamp(56px,18vw,84px)/1 Outfit,system-ui,sans-serif;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cyc{display:flex;gap:6px;margin-top:8px}
+.cyc i{width:7px;height:7px;border-radius:50%;border:1px solid rgba(255,255,255,.6);transition:all .4s}
+.cyc i.f{background:var(--acc);border-color:var(--acc)}
+.ring.pulse .time{animation:pl 2.4s ease-in-out infinite}
+@keyframes pl{50%{opacity:.55}}
+.ctrls{display:flex;align-items:center;gap:22px}
+.go{min-width:170px;height:54px;padding:0 26px;border-radius:27px;background:#fff;color:#221d44;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 10px 30px rgba(5,3,20,.3);transition:transform .18s var(--ease),background .4s}
+.go:active{transform:scale(.94)}
+.go svg{width:16px;height:16px;fill:var(--acc);transition:fill .4s}
+.sm{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:rgba(20,15,50,.35);display:grid;place-items:center;transition:transform .18s,opacity .3s}
+.sm:active{transform:scale(.88)}
+.sm svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sm[disabled]{opacity:.3}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 0 max(10px,env(safe-area-inset-bottom));transition:opacity .5s,transform .5s var(--ease)}
+.tab{display:grid;justify-items:center;gap:3px;font-size:11px;color:var(--mute);padding:6px 0;min-height:52px;transition:color .25s}
+.tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s var(--ease)}
+.tab.on{color:var(--ink)}.tab.on svg{transform:translateY(-2px)}
+body.zen .top,body.zen .card,body.zen .tabs,body.zen .ctrls .sm{opacity:0;pointer-events:none}
+body.zen .top{transform:translateY(-20px)}body.zen .tabs{transform:translateY(20px)}
+body.zen .mid{transform:scale(1.12)}
+.zhint{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;color:var(--mute);opacity:0;transition:opacity .6s;pointer-events:none;white-space:nowrap}
+body.zen .zhint{opacity:1}
+.veil{position:fixed;inset:0;background:rgba(6,4,20,.45);opacity:0;pointer-events:none;transition:opacity .35s}
+.veil.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;width:min(100%,480px);max-height:84%;display:flex;flex-direction:column;background:var(--panel);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;transform:translate(-50%,105%);transition:transform .45s var(--ease);padding-bottom:env(safe-area-inset-bottom)}
+.sheet.on{transform:translate(-50%,0)}
+.grab{padding:10px 0 4px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.grab i{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.3)}
+.sh{display:flex;align-items:center;padding:0 12px 4px 20px}
+.sh h2{font-size:20px;margin:0;flex:1;letter-spacing:.02em}
+.sb{overflow-y:auto;padding:6px 20px 24px;-webkit-overflow-scrolling:touch;-webkit-user-select:text;user-select:text}
+.pane{display:none}.pane.on{display:block;animation:fi .35s var(--ease)}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}}
+.add{display:flex;gap:8px;margin-bottom:14px}
+.inp{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:16px "Zen Kaku Gothic New",sans-serif;padding:0 14px}
+.inp::placeholder{color:rgba(244,242,255,.45)}
+.btn{height:46px;padding:0 18px;border-radius:12px;background:var(--acc);color:#1a1438;font-weight:700;white-space:nowrap;transition:transform .15s,background .4s}
+.btn:active{transform:scale(.95)}
+.btn.g{background:rgba(255,255,255,.1);color:var(--ink)}
+.btn.r{background:rgba(255,120,120,.18);color:#ffb1b1}
+.list{display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid transparent;transition:background .2s,border-color .3s,transform .2s}
+.row.sel{border-color:var(--acc);background:rgba(255,255,255,.1)}
+.row.done .rn{opacity:.45;text-decoration:line-through}
+.row .chk{border-color:rgba(255,255,255,.45)}
+.rmain{flex:1;text-align:left;padding:2px 0}
+.rn{font-weight:500;overflow-wrap:anywhere}
+.rmeta{font-size:13px;color:var(--mute);margin-top:2px;white-space:nowrap}
+.row .dots i{background:rgba(255,255,255,.18)}.row .dots i.f{background:var(--acc)}.row .dots i.x{background:var(--acc2)}
+.edit{display:grid;gap:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid var(--acc)}
+.erow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mute);margin:12px 0 0}
+.empty{text-align:center;color:var(--mute);padding:28px 0}
+.set{display:grid;gap:4px}
+.srow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border:0}
+.sl{flex:1}.sl b{display:block;font-weight:500}.sl small{color:var(--mute);font-size:13px}
+.step{display:flex;align-items:center;gap:4px;flex:none}
+.step button{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.1);font-size:20px;line-height:1;transition:transform .15s}
+.step button:active{transform:scale(.85);background:rgba(255,255,255,.2)}
+.step output{min-width:58px;text-align:center;font:500 20px Outfit,sans-serif;white-space:nowrap}
+.step output small{font:13px "Zen Kaku Gothic New",sans-serif;color:var(--mute);margin-left:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.chip{height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:14px;white-space:nowrap;transition:all .2s}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#1a1438;font-weight:700}
+.sw{position:relative;width:52px;height:32px;border-radius:16px;background:rgba(255,255,255,.2);flex:none;transition:background .25s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .3s var(--ease)}
+.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{transform:translateX(20px)}
+h3{font-size:14px;color:var(--mute);font-weight:500;margin:18px 0 6px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{padding:12px;border-radius:14px;background:rgba(255,255,255,.07)}
+.kpi b{display:block;font:300 30px/1.1 Outfit,sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:150px;padding-top:18px}
+.bar{display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;font-size:12px;color:var(--mute)}
+.bar .v{color:var(--ink);font:500 13px Outfit,sans-serif;height:18px}
+.bar .c{display:flex;align-items:flex-end;justify-content:center}
+.bar .c i{width:70%;max-width:26px;border-radius:6px 6px 3px 3px;background:rgba(255,255,255,.22);transform-origin:bottom;animation:gr .7s var(--ease) both}
+.bar.t .c i{background:var(--acc)}.bar.t{color:var(--ink)}
+@keyframes gr{from{transform:scaleY(0)}}
+.tt{display:grid;gap:6px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px}
+.trow .tb{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.08)}
+.trow .tb i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.trow .n{font:500 15px Outfit,sans-serif;white-space:nowrap}
+.snd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sc{padding:16px 14px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid transparent;text-align:left;display:grid;gap:6px;transition:all .25s}
+.sc.on{border-color:var(--acc);background:rgba(255,255,255,.12)}
+.sc svg{width:28px;height:28px;fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linecap:round}
+.sc small{color:var(--mute);font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(255,255,255,.2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(255,255,255,.2)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:0}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-140%);background:rgba(255,255,255,.95);color:#221d44;padding:12px 18px;border-radius:14px;font-weight:500;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .5s var(--ease);display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px);z-index:9}
+.toast.on{transform:translate(-50%,0)}
+.toast button{color:#d1503f;font-weight:700;white-space:nowrap}
+#fx{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+@media(min-width:700px){.app{padding-top:20px}}
+@media(max-height:620px){.ring{width:min(70vw,250px,40vh)}.time{font-size:52px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="sky n"></div><div class="sky d"></div>
+<svg id="scene" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <radialGradient id="mg"><stop offset="0" stop-color="#fff6e8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6e8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hg" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#ffd7a8" stop-opacity=".9"/><stop offset="1" stop-color="#ffd7a8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2462"/><stop offset="1" stop-color="#0c0926"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="rm"><rect x="0" y="560" width="400" height="240" fill="url(#fade)"/></mask>
+    <g id="hills">
+      <path style="fill:var(--m1);transition:fill 2.4s ease" d="M0 520 L40 488 L78 500 L130 440 L168 470 L196 452 L250 498 L300 460 L340 482 L400 450 L400 560 L0 560Z"/>
+      <path style="fill:var(--m2);transition:fill 2.4s ease" d="M0 540 L60 505 L110 528 L170 498 L230 530 L290 506 L350 526 L400 500 L400 560 L0 560Z"/>
+      <path style="fill:var(--m3);transition:fill 2.4s ease" d="M0 560 L0 530 Q60 520 110 540 Q150 528 200 548 Q260 536 320 552 Q370 540 400 548 L400 560Z"/>
+      <g style="fill:var(--m3);transition:fill 2.4s ease" id="trees"></g>
+      <g id="cabin"><path style="fill:var(--m3);transition:fill 2.4s ease" d="M58 548 L58 532 L72 522 L86 532 L86 548Z"/><rect x="66" y="536" width="6" height="6" fill="#ffd18a"/></g>
+    </g>
+  </defs>
+  <rect id="glow" x="-50" y="380" width="500" height="180" fill="url(#hg)"/>
+  <g id="stars"></g>
+  <g id="moon"><circle cx="300" cy="150" r="70" fill="url(#mg)"/><circle cx="300" cy="150" r="22" fill="#fff4de"/><circle cx="292" cy="144" r="4" fill="#efe2c6"/><circle cx="306" cy="158" r="3" fill="#efe2c6"/></g>
+  <use href="#hills"/>
+  <rect x="0" y="560" width="400" height="240" fill="url(#water)"/>
+  <g mask="url(#rm)"><use href="#hills" transform="translate(0 1120) scale(1 -1)" opacity=".6"/></g>
+  <rect x="66" y="566" width="6" height="34" fill="#ffd18a" opacity=".14"/>
+  <g id="waves" stroke="#fff" stroke-linecap="round" opacity=".18"></g>
+</svg>
+<canvas id="fx"></canvas>
+
+<div class="app" id="app">
+  <header>
+    <div class="top">
+      <div class="brand">星あかりタイマー</div>
+      <button class="ib" id="zenBtn" aria-label="全画面モード"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <button class="card" id="card" aria-label="現在のタスク"></button>
+  </header>
+  <main class="mid">
+    <div class="ring" id="ring">
+      <svg viewBox="0 0 300 300">
+        <g id="ticks"></g>
+        <circle class="trk" cx="150" cy="150" r="128" fill="none" stroke-width="2"/>
+        <circle id="arc" cx="150" cy="150" r="128" fill="none" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 150 150)"/>
+        <circle id="head" r="7"/>
+      </svg>
+      <div class="rtxt"><div class="mode" id="modeL">集中</div><div class="time" id="time">25:00</div><div class="cyc" id="cyc"></div></div>
+    </div>
+    <div class="ctrls">
+      <button class="sm" id="resetBtn" aria-label="リセット"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button>
+      <button class="go" id="goBtn"></button>
+      <button class="sm" id="skipBtn" aria-label="次へスキップ"><svg viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></svg></button>
+    </div>
+  </main>
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-t="timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>タイマー</button>
+    <button class="tab" data-t="tasks"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>タスク</button>
+    <button class="tab" data-t="stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>記録</button>
+    <button class="tab" data-t="sound"><svg viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg>サウンド</button>
+    <button class="tab" data-t="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>設定</button>
+  </nav>
+</div>
+<div class="zhint">画面をタップすると元に戻ります</div>
+<div class="veil" id="veil"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="grab" id="grab"><i></i></div>
+  <div class="sh"><h2 id="shT">タスク</h2><button class="ib" id="shX" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sb">
+    <div class="pane" data-p="tasks">
+      <form class="add" id="addF"><input class="inp" id="addI" placeholder="新しいタスクを入力" maxlength="40" enterkeyhint="done"><button class="btn" type="submit">追加</button></form>
+      <div class="list" id="tlist"></div>
+      <p class="note">行をタップすると「現在のタスク」に設定します。点は目標回数、塗りは完了した集中の回数です。</p>
+    </div>
+    <div class="pane" data-p="stats">
+      <div class="kpis" id="kpis"></div>
+      <h3>この7日間の集中回数</h3>
+      <div class="bars" id="bars"></div>
+      <h3>タスク別の集中回数（累計）</h3>
+      <div class="tt" id="tt"></div>
+      <p class="note" id="sampleNote"></p>
+    </div>
+    <div class="pane" data-p="sound">
+      <div class="snd" id="snd"></div>
+      <h3>音量</h3>
+      <input type="range" id="vol" min="0" max="100" aria-label="音量">
+      <p class="note">環境音はタイマーの動作中に流れます。iPhoneはマナーモード中だと音が出ない場合があります。</p>
+    </div>
+    <div class="pane" data-p="settings">
+      <h3>おすすめの組み合わせ</h3>
+      <div class="chips" id="presets"></div>
+      <div class="set" id="sets"></div>
+      <h3>データ</h3>
+      <button class="btn r" id="wipe" style="width:100%">記録をすべて消す</button>
+      <p class="note">設定・タスク・記録はこのブラウザ内に保存されます。</p>
+    </div>
+  </div>
+</section>
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastB"></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='hoshi-pomo-v1';
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const DEF={work:25,short:5,long:15,every:4,auto:false,chime:true,tick:false,sound:'none',vol:50};
+let S;
+function seed(){
+  const now=Date.now(),D=864e5,tasks=[{id:uid(),name:'英単語を50個覚える',est:4,done:2},{id:uid(),name:'企画書のたたき台',est:3,done:1},{id:uid(),name:'読書（30ページ）',est:2,done:0}];
+  const hist=[];[3,5,2,6,4,1].forEach((n,i)=>{for(let k=0;k<n;k++)hist.push({t:now-(6-i)*D-k*36e5,min:25,task:tasks[k%3].name,sample:1})});
+  return{set:{...DEF},tasks,hist,cur:tasks[0].id,mode:'work',cycle:2,run:false,endAt:0,rem:25*6e4,sample:true};
+}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.set){j.set={...DEF,...j.set};return j}}catch(e){}return seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+S=load();
+const dur=m=>(m==='work'?S.set.work:m==='short'?S.set.short:S.set.long)*6e4;
+const ML={work:'集中',short:'小休憩',long:'長休憩'};
+
+/* ---------- scene ---------- */
+{let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;let h='';
+for(let i=0;i<120;i++){const x=r()*400,y=r()*430,z=r()*1.3+.3,tw=i%5===0;h+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${z.toFixed(2)}" fill="#fff" opacity="${(.35+r()*.6).toFixed(2)}"${tw?` class="tw" style="animation-delay:${(r()*3.6).toFixed(2)}s"`:''}/>`}
+$('#stars').innerHTML=h;let t='';
+for(let i=0;i<26;i++){const x=100+i*11+r()*8,b=546+r()*6-i*.1,ht=10+r()*14;t+=`<path d="M${x.toFixed(1)} ${(b-ht).toFixed(1)}L${(x+4).toFixed(1)} ${b.toFixed(1)}L${(x-4).toFixed(1)} ${b.toFixed(1)}Z"/>`}
+for(let i=0;i<8;i++){const x=6+i*6+r()*3,b=552,ht=12+r()*10;t+=`<path d="M${x.toFixed(1)} ${(b-ht).toFixed(1)}L${(x+4).toFixed(1)} ${b}L${(x-4).toFixed(1)} ${b}Z"/>`}
+$('#trees').innerHTML=t;let w='';
+for(let i=0;i<14;i++){const y=575+i*15+r()*6,x=r()*340,l=20+r()*50;w+=`<line class="wave" style="animation-delay:-${(r()*7).toFixed(1)}s" x1="${x.toFixed(0)}" y1="${y.toFixed(0)}" x2="${(x+l).toFixed(0)}" y2="${y.toFixed(0)}" stroke-width="${(1+i*.1).toFixed(1)}"/>`}
+$('#waves').innerHTML=w;let k='';
+for(let i=0;i<60;i++){const a=i/60*Math.PI*2,big=i%5===0,r1=140,r2=big?133:136;k+=`<line class="tk" x1="${(150+Math.sin(a)*r1).toFixed(1)}" y1="${(150-Math.cos(a)*r1).toFixed(1)}" x2="${(150+Math.sin(a)*r2).toFixed(1)}" y2="${(150-Math.cos(a)*r2).toFixed(1)}" stroke-width="${big?1.6:1}"/>`}
+$('#ticks').innerHTML=k}
+
+/* ---------- audio ---------- */
+let ac,noise=null;
+function ctx(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();return ac}
+function chime(){const a=ctx();if(!a||!S.set.chime)return;const t=a.currentTime;[[784,0],[988,.18],[1319,.36]].forEach(([f,d])=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.22,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+1.6);o.connect(g).connect(a.destination);o.start(t+d);o.stop(t+d+1.7)})}
+function buf(a,type){const n=a.sampleRate*4,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(type==='white')d[i]=w;else{last=(last+.02*w)/1.02;d[i]=last*3.5}}return b}
+const SOUNDS=[{id:'none',n:'なし',d:'静かに集中',ic:'<path d="M5 12h14"/>'},{id:'rain',n:'雨音',d:'窓をたたく雨',ic:'<path d="M8 4l-2 5M14 4l-2 5M11 11l-2 5M17 11l-2 5M8 17l-1.5 3"/>'},{id:'wave',n:'湖のさざ波',d:'ゆっくり寄せる波',ic:'<path d="M3 10q3-3 6 0t6 0 6 0M3 15q3-3 6 0t6 0 6 0"/>'},{id:'brown',n:'深い静けさ',d:'ブラウンノイズ',ic:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>'}];
+function stopNoise(){if(noise){const n=noise;noise=null;try{n.g.gain.setTargetAtTime(0,ac.currentTime,.3);setTimeout(()=>n.nodes.forEach(x=>{try{x.stop()}catch(e){}}),1200)}catch(e){}}}
+function startNoise(){const a=ctx();if(!a||S.set.sound==='none')return;stopNoise();const g=a.createGain(),v=S.set.vol/100,nodes=[];g.gain.value=0;g.connect(a.destination);const src=a.createBufferSource();src.loop=true;nodes.push(src);
+  if(S.set.sound==='rain'){src.buffer=buf(a,'white');const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=500;const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6000;src.connect(hp).connect(lp).connect(g);g.gain.setTargetAtTime(.16*v,a.currentTime,.5)}
+  else if(S.set.sound==='wave'){src.buffer=buf(a,'brown');const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const m=a.createGain();m.gain.value=.5;const lfo=a.createOscillator(),lg=a.createGain();lfo.frequency.value=.09;lg.gain.value=.45;lfo.connect(lg).connect(m.gain);lfo.start();nodes.push(lfo);src.connect(lp).connect(m).connect(g);g.gain.setTargetAtTime(.9*v,a.currentTime,.5)}
+  else{src.buffer=buf(a,'brown');src.connect(g);g.gain.setTargetAtTime(.7*v,a.currentTime,.5)}
+  src.start();noise={g,nodes,type:S.set.sound}}
+function syncNoise(preview){const want=(S.run||preview)&&S.set.sound!=='none';if(!want)return stopNoise();if(!noise||noise.type!==S.set.sound)startNoise();else noise.g.gain.setTargetAtTime((S.set.sound==='rain'?.16:S.set.sound==='wave'?.9:.7)*S.set.vol/100,ac.currentTime,.2)}
+
+/* ---------- timer ---------- */
+let wake=null;
+async function lockWake(on){try{if(on&&!wake&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');if(!on&&wake){wake.release();wake=null}}catch(e){wake=null}}
+function left(){return S.run?Math.max(0,S.endAt-Date.now()):S.rem}
+function start(){ctx();S.endAt=Date.now()+S.rem;S.run=true;save();lockWake(true);syncNoise();render()}
+function pause(){S.rem=left();S.run=false;save();lockWake(false);syncNoise();render()}
+function setMode(m){S.mode=m;S.rem=dur(m);S.run=false;document.body.classList.toggle('brk',m!=='work')}
+function finish(skipped){
+  const was=S.mode;
+  if(was==='work'&&!skipped){
+    if(S.sample){S.hist=S.hist.filter(h=>!h.sample);S.sample=false}
+    const t=S.tasks.find(x=>x.id===S.cur);if(t)t.done++;
+    S.hist.push({t:Date.now(),min:S.set.work,task:t?t.name:'（タスクなし）'});S.cycle++;
+  }
+  const next=was==='work'?(S.cycle>0&&S.cycle%S.set.every===0?'long':'short'):'work';
+  if(was==='long')S.cycle=0;
+  setMode(next);
+  if(!skipped){chime();burst(was==='work');toast(was==='work'?`おつかれさまです。${ML[next]}しましょう`:'休憩おわり。次の集中へ')}
+  if(S.set.auto&&!skipped){start()}else{lockWake(false);syncNoise()}
+  save();render();renderTasks();
+}
+$('#goBtn').onclick=()=>{S.run?pause():start()};
+$('#resetBtn').onclick=()=>{S.run=false;S.rem=dur(S.mode);save();lockWake(false);syncNoise();render()};
+$('#skipBtn').onclick=()=>finish(true);
+$('#ring').onclick=()=>{if(document.body.classList.contains('zen'))return;S.run?pause():start()};
+
+const C=2*Math.PI*128,arc=$('#arc'),head=$('#head');arc.style.strokeDasharray=C;
+let lastSec=-1;
+function frame(){
+  const l=left(),tot=dur(S.mode),p=Math.min(1,Math.max(0,1-l/tot));
+  if(S.run&&l<=0){finish(false)}
+  arc.style.strokeDashoffset=C*p;
+  const a=(1-p)*Math.PI*2;head.setAttribute('cx',150+Math.sin(a)*128);head.setAttribute('cy',150-Math.cos(a)*128);
+  const sec=Math.ceil(l/1000);if(sec!==lastSec){lastSec=sec;$('#time').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');document.title=S.run?`${$('#time').textContent} ${ML[S.mode]}`:'星あかりタイマー'}
+  requestAnimationFrame(frame);
+}
+function render(){
+  document.body.classList.toggle('brk',S.mode!=='work');
+  $('#modeL').textContent=ML[S.mode];
+  const fresh=!S.run&&S.rem===dur(S.mode);
+  const lbl=S.run?'一時停止':fresh?(S.mode==='work'?'集中スタート':'休憩スタート'):'再開する';
+  $('#goBtn').innerHTML=(S.run?'<svg viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>':'<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg>')+lbl;
+  $('#ring').classList.toggle('pulse',!S.run&&!fresh);
+  $('#resetBtn').disabled=fresh;
+  const n=S.set.every,c=S.cycle%n||(S.mode==='long'?n:0);
+  $('#cyc').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<c?'f':''}"></i>`).join('');
+  lastSec=-1;renderCard();
+}
+function dots(t){const m=Math.max(t.est,t.done);return Array.from({length:m},(_,i)=>`<i class="${i<t.done?(i<t.est?'f':'x'):''}"></i>`).join('')}
+function renderCard(){
+  const t=S.tasks.find(x=>x.id===S.cur);
+  $('#card').innerHTML=t?`<span class="chk ${t.fin?'on':''}" id="cchk" role="checkbox" aria-checked="${!!t.fin}"></span><span style="min-width:0"><div class="cname">${esc(t.name)}</div><div class="dots">${dots(t)}</div></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>`
+  :`<span class="chk"></span><span class="cname" style="opacity:.6">タスクを選んでください</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>`;
+}
+$('#card').onclick=e=>{const t=S.tasks.find(x=>x.id===S.cur);if(t&&e.target.id==='cchk'){t.fin=!t.fin;save();renderCard();if(t.fin){burst(true);toast('タスク完了です')}return}openSheet('tasks')};
+
+/* ---------- sheet ---------- */
+const TT={tasks:'タスク',stats:'記録',sound:'サウンド',settings:'設定'};
+let curPane=null;
+function openSheet(p){curPane=p;$('#shT').textContent=TT[p];$$('.pane').forEach(x=>x.classList.toggle('on',x.dataset.p===p));$('#sheet').classList.add('on');$('#veil').classList.add('on');$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===p));
+  ({tasks:renderTasks,stats:renderStats,sound:renderSound,settings:renderSet})[p]()}
+function closeSheet(){$('#sheet').classList.remove('on');$('#veil').classList.remove('on');$('#sheet').style.transform='';$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t==='timer'));if(curPane==='sound')syncNoise();curPane=null;editId=null}
+$$('.tab').forEach(b=>b.onclick=()=>b.dataset.t==='timer'?closeSheet():openSheet(b.dataset.t));
+$('#veil').onclick=closeSheet;$('#shX').onclick=closeSheet;
+{let y0=null,dy=0;const sh=$('#sheet'),g=$('#grab');
+g.addEventListener('pointerdown',e=>{y0=e.clientY;dy=0;sh.style.transition='none';g.setPointerCapture(e.pointerId)});
+g.addEventListener('pointermove',e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translate(-50%,${dy}px)`});
+const end=()=>{if(y0===null)return;y0=null;sh.style.transition='';if(dy>90)closeSheet();else sh.style.transform=''};
+g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end)}
+
+/* tasks */
+let editId=null;
+function renderTasks(){
+  const L=$('#tlist');
+  if(!S.tasks.length){L.innerHTML='<div class="empty">タスクはまだありません。<br>上の欄から追加しましょう。</div>';return}
+  L.innerHTML=S.tasks.map(t=>t.id===editId?`<div class="edit" data-id="${t.id}"><input class="inp" id="eName" value="${esc(t.name)}" maxlength="40" aria-label="タスク名"><div class="erow"><span class="sl"><b>目標の回数</b></span><div class="step"><button data-a="em">−</button><output>${t.est}<small>回</small></output><button data-a="ep">＋</button></div></div><div class="erow"><span class="sl"><b>完了した回数</b></span><div class="step"><button data-a="dm">−</button><output>${t.done}<small>回</small></output><button data-a="dp">＋</button></div></div><div class="erow"><button class="btn r" data-a="del">削除</button><span style="flex:1"></span><button class="btn" data-a="ok">保存</button></div></div>`
+  :`<div class="row ${t.id===S.cur?'sel':''} ${t.fin?'done':''}" data-id="${t.id}"><button class="chk ${t.fin?'on':''}" data-a="fin" aria-label="完了にする"></button><button class="rmain" data-a="pick"><div class="rn">${esc(t.name)}</div><div class="dots">${dots(t)}</div><div class="rmeta">${t.done} / ${t.est} 回・約${t.est*S.set.work}分</div></button><button class="ib" data-a="edit" aria-label="編集"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`).join('');
+}
+$('#tlist').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,t=S.tasks.find(x=>x.id===id),a=b.dataset.a;
+  if(a==='pick'){S.cur=id;save();renderTasks();renderCard();setTimeout(closeSheet,180);return}
+  if(a==='fin'){t.fin=!t.fin}
+  if(a==='edit'){editId=id;renderTasks();return}
+  if(a==='em')t.est=Math.max(1,t.est-1);if(a==='ep')t.est=Math.min(20,t.est+1);
+  if(a==='dm')t.done=Math.max(0,t.done-1);if(a==='dp')t.done=Math.min(99,t.done+1);
+  if(a==='ok'){const v=$('#eName').value.trim();if(v)t.name=v;editId=null}
+  if(a==='del'){const i=S.tasks.indexOf(t);S.tasks.splice(i,1);if(S.cur===id)S.cur=S.tasks[0]?.id||null;editId=null;toast('タスクを削除しました','元に戻す',()=>{S.tasks.splice(i,0,t);save();renderTasks();renderCard()})}
+  save();renderTasks();renderCard()};
+$('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;const t={id:uid(),name:v,est:2,done:0};S.tasks.unshift(t);if(!S.cur)S.cur=t.id;$('#addI').value='';save();renderTasks();renderCard()};
+
+/* stats */
+function renderStats(){
+  const now=new Date(),today=dayKey(now),tod=S.hist.filter(h=>dayKey(h.t)===today);
+  let streak=0;for(let i=0;i<365;i++){const k=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-i));if(S.hist.some(h=>dayKey(h.t)===k))streak++;else if(i>0)break}
+  $('#kpis').innerHTML=`<div class="kpi"><b>${tod.length}</b><span>今日の集中</span></div><div class="kpi"><b>${tod.reduce((s,h)=>s+h.min,0)}<small style="font-size:14px">分</small></b><span>集中時間</span></div><div class="kpi"><b>${streak}<small style="font-size:14px">日</small></b><span>連続日数</span></div>`;
+  const W='日月火水木金土',days=Array.from({length:7},(_,i)=>new Date(now.getFullYear(),now.getMonth(),now.getDate()-6+i)),cnt=days.map(d=>S.hist.filter(h=>dayKey(h.t)===dayKey(d)).length),mx=Math.max(4,...cnt);
+  $('#bars').innerHTML=days.map((d,i)=>`<div class="bar ${i===6?'t':''}"><span class="v">${cnt[i]||''}</span><span class="c"><i style="height:${Math.max(3,cnt[i]/mx*100)}%;animation-delay:${i*50}ms"></i></span><span>${i===6?'今日':W[d.getDay()]}</span></div>`).join('');
+  const by={};S.hist.forEach(h=>by[h.task]=(by[h.task]||0)+1);const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),m2=rows[0]?.[1]||1;
+  $('#tt').innerHTML=rows.length?rows.map(([n,c])=>`<div class="trow"><span>${esc(n)}</span><span class="n">${c} 回</span><span class="tb"><i style="width:${c/m2*100}%"></i></span></div>`).join(''):'<div class="empty">最初の集中を終えるとここに記録されます。</div>';
+  $('#sampleNote').textContent=S.sample?'いま表示している記録はサンプルです。最初の集中が終わると自動で消えます。':'';
+}
+
+/* sound */
+function renderSound(){$('#snd').innerHTML=SOUNDS.map(s=>`<button class="sc ${S.set.sound===s.id?'on':''}" data-s="${s.id}"><svg viewBox="0 0 24 24">${s.ic}</svg><b>${s.n}</b><small>${s.d}</small></button>`).join('');$('#vol').value=S.set.vol}
+$('#snd').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;S.set.sound=b.dataset.s;save();renderSound();syncNoise(true)};
+$('#vol').oninput=e=>{S.set.vol=+e.target.value;save();syncNoise(true)};
+
+/* settings */
+const PRE=[[25,5,15,'25分 / 5分'],[50,10,20,'50分 / 10分'],[15,3,10,'15分 / 3分'],[90,15,30,'90分 / 15分']];
+const ST=[['work','作業時間','1回の集中の長さ',1,120,'分'],['short','小休憩','集中のあとの短い休み',1,60,'分'],['long','長休憩','数回ごとの長い休み',1,90,'分'],['every','長休憩までの回数','この回数ごとに長休憩',2,10,'回']];
+const TG=[['auto','自動で次を開始','休憩や集中を続けて自動スタート'],['chime','終了時に音を鳴らす','やさしいチャイムでお知らせ']];
+function renderSet(){
+  $('#presets').innerHTML=PRE.map((p,i)=>`<button class="chip ${S.set.work===p[0]&&S.set.short===p[1]&&S.set.long===p[2]?'on':''}" data-i="${i}">${p[3]}</button>`).join('');
+  $('#sets').innerHTML=ST.map(([k,n,d,lo,hi,u])=>`<div class="srow"><span class="sl"><b>${n}</b><small>${d}</small></span><div class="step" data-k="${k}" data-lo="${lo}" data-hi="${hi}"><button data-d="-1" aria-label="${n}を減らす">−</button><output>${S.set[k]}<small>${u}</small></output><button data-d="1" aria-label="${n}を増やす">＋</button></div></div>`).join('')
+   +TG.map(([k,n,d])=>`<div class="srow"><span class="sl"><b>${n}</b><small>${d}</small></span><button class="sw" role="switch" aria-checked="${S.set[k]}" data-g="${k}" aria-label="${n}"></button></div>`).join('');
+}
+function applyDur(){if(!S.run){S.rem=dur(S.mode)}save();render()}
+$('#presets').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const p=PRE[b.dataset.i];S.set.work=p[0];S.set.short=p[1];S.set.long=p[2];applyDur();renderSet()};
+let hold=null;
+function bump(btn){const st=btn.closest('.step'),k=st.dataset.k,d=+btn.dataset.d,c=S.set[k],big=k!=='every'&&(d>0?c>=10:c>10);S.set[k]=Math.min(+st.dataset.hi,Math.max(+st.dataset.lo,c+d*(big?5:1)));st.querySelector('output').innerHTML=`${S.set[k]}<small>${k==='every'?'回':'分'}</small>`;applyDur();$$('#presets .chip').forEach((c,i)=>c.classList.toggle('on',S.set.work===PRE[i][0]&&S.set.short===PRE[i][1]&&S.set.long===PRE[i][2]))}
+$('#sets').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.preventDefault();bump(b);let n=0;hold=setInterval(()=>{if(++n>3)bump(b)},120)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#sets').addEventListener(ev,()=>{clearInterval(hold);hold=null}));
+$('#sets').addEventListener('click',e=>{const g=e.target.closest('[data-g]');if(!g)return;S.set[g.dataset.g]=!S.set[g.dataset.g];g.setAttribute('aria-checked',S.set[g.dataset.g]);save()});
+$('#wipe').onclick=function(){if(this.dataset.c){S.hist=[];S.sample=false;S.cycle=0;S.tasks.forEach(t=>t.done=0);save();render();this.textContent='記録をすべて消す';delete this.dataset.c;toast('記録を消去しました')}else{this.dataset.c=1;this.textContent='もう一度押すと消去します';setTimeout(()=>{this.textContent='記録をすべて消す';delete this.dataset.c},3000)}};
+
+/* zen */
+$('#zenBtn').onclick=e=>{e.stopPropagation();document.body.classList.add('zen');try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(err){}};
+document.addEventListener('click',e=>{if(document.body.classList.contains('zen')&&!e.target.closest('#zenBtn')){e.stopPropagation();e.preventDefault();document.body.classList.remove('zen');try{document.fullscreenElement&&document.exitFullscreen()}catch(err){}}},true);
+
+/* toast */
+let tt;function toast(m,b,fn){$('#toastT').textContent=m;const B=$('#toastB');B.textContent=b||'';B.style.display=b?'':'none';B.onclick=()=>{fn&&fn();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),b?5000:3200)}
+
+/* particles */
+const cv=$('#fx'),cx=cv.getContext('2d');let P=[],anim=false;
+function burst(big){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const r=$('#ring').getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  const ox=r.left+r.width/2,oy=r.top+r.height/2,col=getComputedStyle(document.body).getPropertyValue('--acc').trim()||'#ff8a78';
+  for(let i=0;i<(big?70:30);i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*5;P.push({x:ox+Math.cos(a)*r.width*.42,y:oy+Math.sin(a)*r.width*.42,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1.5,l:1,c:i%3?'#fff':col,z:1+Math.random()*2.5})}
+  if(!anim){anim=true;requestAnimationFrame(step)}}
+function step(){cx.clearRect(0,0,innerWidth,innerHeight);P=P.filter(p=>p.l>0);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.08;p.vx*=.98;p.l-=.014;cx.globalAlpha=Math.max(0,p.l);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.z,0,7);cx.fill()});if(P.length)requestAnimationFrame(step);else{anim=false;cx.clearRect(0,0,innerWidth,innerHeight)}}
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.run)lockWake(true)});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();S.run?pause():start()}if(e.key==='Escape')closeSheet()});
+if(S.run&&S.endAt<=Date.now()){S.run=false;S.rem=0;setTimeout(()=>finish(false),400)}
+if(!S.run&&S.rem>dur(S.mode))S.rem=dur(S.mode);
+render();renderTasks();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
