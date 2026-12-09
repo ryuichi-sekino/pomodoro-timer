@@ -112,6 +112,8 @@ body.zen .zhint{opacity:1}
 .rmain{flex:1;text-align:left;padding:2px 0}
 .rn{font-weight:500;overflow-wrap:anywhere}
 .rmeta{font-size:13px;color:var(--mute);margin-top:2px;white-space:nowrap}
+.row.none .rn{opacity:.75}.row.none .chk{visibility:hidden}
+.ro{min-width:64px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}.ro small{font-size:12px;color:var(--mute);margin-left:2px}
 .row .dots i{background:rgba(255,255,255,.18)}.row .dots i.f{background:var(--acc)}.row .dots i.x{background:var(--acc2)}
 .edit{display:grid;gap:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid var(--acc)}
 .erow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -237,7 +239,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
     <div class="pane" data-p="tasks">
       <form class="add" id="addF"><input class="inp" id="addI" placeholder="新しいタスクを入力" maxlength="40" enterkeyhint="done"><button class="btn" type="submit">追加</button></form>
       <div class="list" id="tlist"></div>
-      <p class="note">行をタップすると「現在のタスク」に設定します。点は目標回数、塗りは完了した集中の回数です。</p>
+      <p class="note">行をタップすると「現在のタスク」に設定します。点は週の目標回数、塗りは今週完了した集中の回数です。完了回数は集中を終えると自動で増え、毎週月曜にリセットされます。</p>
     </div>
     <div class="pane" data-p="stats">
       <div class="kpis" id="kpis"></div>
@@ -272,16 +274,21 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const KEY='hoshi-pomo-v1';
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const uid=()=>Math.random().toString(36).slice(2,9);
+const weekKey=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return dayKey(d)}; /* week starts Monday */
+const NONE='タスク未設定';
 const DEF={work:25,short:5,long:15,every:4,auto:false,chime:true,tick:false,sound:'none',vol:50};
 let S;
 function seed(){
-  const now=Date.now(),D=864e5,tasks=[{id:uid(),name:'英単語を50個覚える',est:4,done:2},{id:uid(),name:'企画書のたたき台',est:3,done:1},{id:uid(),name:'読書（30ページ）',est:2,done:0}];
+  const now=Date.now(),D=864e5,wk=weekKey(now),tasks=[{id:uid(),name:'英単語を50個覚える',est:4,done:2,wk},{id:uid(),name:'企画書のたたき台',est:3,done:1,wk},{id:uid(),name:'読書（30ページ）',est:2,done:0,wk}];
   const hist=[];[3,5,2,6,4,1].forEach((n,i)=>{for(let k=0;k<n;k++)hist.push({t:now-(6-i)*D-k*36e5,min:25,task:tasks[k%3].name,sample:1})});
   return{set:{...DEF},tasks,hist,cur:tasks[0].id,mode:'work',cycle:2,run:false,endAt:0,rem:25*6e4,sample:true};
 }
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.set){j.set={...DEF,...j.set};return j}}catch(e){}return seed()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 S=load();
+/* weekly goal: reset each task's done count when the week (Mon start) changes */
+function rollWeek(){const wk=weekKey(Date.now());let ch=false;S.tasks.forEach(t=>{if(t.wk!==wk){if(t.wk)t.done=0;t.wk=wk;ch=true}});if(ch)save();return ch}
+rollWeek();
 const dur=m=>(m==='work'?S.set.work:m==='short'?S.set.short:S.set.long)*6e4;
 const ML={work:'集中',short:'小休憩',long:'長休憩'};
 
@@ -322,8 +329,8 @@ function finish(skipped){
   const was=S.mode;
   if(was==='work'&&!skipped){
     if(S.sample){S.hist=S.hist.filter(h=>!h.sample);S.sample=false}
-    const t=S.tasks.find(x=>x.id===S.cur);if(t)t.done++;
-    S.hist.push({t:Date.now(),min:S.set.work,task:t?t.name:'（タスクなし）'});S.cycle++;
+    rollWeek();const t=S.tasks.find(x=>x.id===S.cur);if(t)t.done++;
+    S.hist.push({t:Date.now(),min:S.set.work,task:t?t.name:NONE});S.cycle++;
   }
   const next=was==='work'?(S.cycle>0&&S.cycle%S.set.every===0?'long':'short'):'work';
   if(was==='long')S.cycle=0;
@@ -348,6 +355,7 @@ function frame(){
   requestAnimationFrame(frame);
 }
 function render(){
+  rollWeek();
   document.body.classList.toggle('brk',S.mode!=='work');
   $('#modeL').textContent=ML[S.mode];
   const fresh=!S.run&&S.rem===dur(S.mode);
@@ -363,7 +371,7 @@ function dots(t){const m=Math.max(t.est,t.done);return Array.from({length:m},(_,
 function renderCard(){
   const t=S.tasks.find(x=>x.id===S.cur);
   $('#card').innerHTML=t?`<span class="chk ${t.fin?'on':''}" id="cchk" role="checkbox" aria-checked="${!!t.fin}"></span><span style="min-width:0"><div class="cname">${esc(t.name)}</div><div class="dots">${dots(t)}</div></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>`
-  :`<span class="chk"></span><span class="cname" style="opacity:.6">タスクを選んでください</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>`;
+  :`<span class="chk" style="visibility:hidden"></span><span style="min-width:0"><div class="cname" style="opacity:.75">${NONE}</div><div class="rmeta" style="color:#6b6690">タップしてタスクを選べます</div></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>`;
 }
 $('#card').onclick=e=>{const t=S.tasks.find(x=>x.id===S.cur);if(t&&e.target.id==='cchk'){t.fin=!t.fin;save();renderCard();if(t.fin){burst(true);toast('タスク完了です')}return}openSheet('tasks')};
 
@@ -385,20 +393,20 @@ g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end)}
 let editId=null;
 function renderTasks(){
   const L=$('#tlist');
-  if(!S.tasks.length){L.innerHTML='<div class="empty">タスクはまだありません。<br>上の欄から追加しましょう。</div>';return}
-  L.innerHTML=S.tasks.map(t=>t.id===editId?`<div class="edit" data-id="${t.id}"><input class="inp" id="eName" value="${esc(t.name)}" maxlength="40" aria-label="タスク名"><div class="erow"><span class="sl"><b>目標の回数</b></span><div class="step"><button data-a="em">−</button><output>${t.est}<small>回</small></output><button data-a="ep">＋</button></div></div><div class="erow"><span class="sl"><b>完了した回数</b></span><div class="step"><button data-a="dm">−</button><output>${t.done}<small>回</small></output><button data-a="dp">＋</button></div></div><div class="erow"><button class="btn r" data-a="del">削除</button><span style="flex:1"></span><button class="btn" data-a="ok">保存</button></div></div>`
-  :`<div class="row ${t.id===S.cur?'sel':''} ${t.fin?'done':''}" data-id="${t.id}"><button class="chk ${t.fin?'on':''}" data-a="fin" aria-label="完了にする"></button><button class="rmain" data-a="pick"><div class="rn">${esc(t.name)}</div><div class="dots">${dots(t)}</div><div class="rmeta">${t.done} / ${t.est} 回・約${t.est*S.set.work}分</div></button><button class="ib" data-a="edit" aria-label="編集"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`).join('');
+  const none=`<div class="row none ${S.cur?'':'sel'}" data-id=""><span class="chk"></span><button class="rmain" data-a="pick"><div class="rn">${NONE}</div><div class="rmeta">タスクを決めずにタイマーを使います</div></button></div>`;
+  if(!S.tasks.length){L.innerHTML=none+'<div class="empty">タスクはまだありません。<br>上の欄から追加しましょう。</div>';return}
+  L.innerHTML=none+S.tasks.map(t=>t.id===editId?`<div class="edit" data-id="${t.id}"><input class="inp" id="eName" value="${esc(t.name)}" maxlength="40" aria-label="タスク名"><div class="erow"><span class="sl"><b>週の目標回数</b><small>毎週月曜にリセット</small></span><div class="step"><button data-a="em">−</button><output>${t.est}<small>回</small></output><button data-a="ep">＋</button></div></div><div class="erow"><span class="sl"><b>今週の完了回数</b><small>集中を終えると自動で増えます</small></span><span class="ro">${t.done}<small>回</small></span></div><div class="erow"><button class="btn r" data-a="del">削除</button><span style="flex:1"></span><button class="btn" data-a="ok">保存</button></div></div>`
+  :`<div class="row ${t.id===S.cur?'sel':''} ${t.fin?'done':''}" data-id="${t.id}"><button class="chk ${t.fin?'on':''}" data-a="fin" aria-label="完了にする"></button><button class="rmain" data-a="pick"><div class="rn">${esc(t.name)}</div><div class="dots">${dots(t)}</div><div class="rmeta">今週 ${t.done} / ${t.est} 回・約${t.est*S.set.work}分</div></button><button class="ib" data-a="edit" aria-label="編集"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></div>`).join('');
 }
 $('#tlist').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id,t=S.tasks.find(x=>x.id===id),a=b.dataset.a;
-  if(a==='pick'){S.cur=id;save();renderTasks();renderCard();setTimeout(closeSheet,180);return}
+  if(a==='pick'){S.cur=id||null;save();renderTasks();renderCard();setTimeout(closeSheet,180);return}
   if(a==='fin'){t.fin=!t.fin}
   if(a==='edit'){editId=id;renderTasks();return}
   if(a==='em')t.est=Math.max(1,t.est-1);if(a==='ep')t.est=Math.min(20,t.est+1);
-  if(a==='dm')t.done=Math.max(0,t.done-1);if(a==='dp')t.done=Math.min(99,t.done+1);
   if(a==='ok'){const v=$('#eName').value.trim();if(v)t.name=v;editId=null}
-  if(a==='del'){const i=S.tasks.indexOf(t);S.tasks.splice(i,1);if(S.cur===id)S.cur=S.tasks[0]?.id||null;editId=null;toast('タスクを削除しました','元に戻す',()=>{S.tasks.splice(i,0,t);save();renderTasks();renderCard()})}
+  if(a==='del'){const i=S.tasks.indexOf(t);S.tasks.splice(i,1);if(S.cur===id)S.cur=null;editId=null;toast('タスクを削除しました','元に戻す',()=>{S.tasks.splice(i,0,t);save();renderTasks();renderCard()})}
   save();renderTasks();renderCard()};
-$('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;const t={id:uid(),name:v,est:2,done:0};S.tasks.unshift(t);if(!S.cur)S.cur=t.id;$('#addI').value='';save();renderTasks();renderCard()};
+$('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;const t={id:uid(),name:v,est:2,done:0,wk:weekKey(Date.now())};S.tasks.unshift(t);$('#addI').value='';save();renderTasks();renderCard()};
 
 /* stats */
 function renderStats(){
@@ -450,7 +458,7 @@ function burst(big){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
   if(!anim){anim=true;requestAnimationFrame(step)}}
 function step(){cx.clearRect(0,0,innerWidth,innerHeight);P=P.filter(p=>p.l>0);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.08;p.vx*=.98;p.l-=.014;cx.globalAlpha=Math.max(0,p.l);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.z,0,7);cx.fill()});if(P.length)requestAnimationFrame(step);else{anim=false;cx.clearRect(0,0,innerWidth,innerHeight)}}
 
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.run)lockWake(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(S.run)lockWake(true);if(rollWeek()){render();renderTasks()}});
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();S.run?pause():start()}if(e.key==='Escape')closeSheet()});
 if(S.run&&S.endAt<=Date.now()){S.run=false;S.rem=0;setTimeout(()=>finish(false),400)}
 if(!S.run&&S.rem>dur(S.mode))S.rem=dur(S.mode);
